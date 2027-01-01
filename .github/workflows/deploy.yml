@@ -1,0 +1,62 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # CI: runs on every pull request and every push to main. No AWS access.
+  ci:
+    name: CI - check website
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check required files
+        run: |
+          test -f website/index.html
+          test -f website/error.html
+
+      - name: Validate HTML
+        run: npx --yes html-validate "website/**/*.html"
+
+  # CD: runs only for the main branch, and only if CI passed.
+  deploy:
+    name: CD - deploy to S3
+    needs: ci
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # needed to log in to AWS without access keys
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+
+      # Prints only the "sub" value (not the token). Paste it into the IAM trust policy.
+      - name: Show OIDC subject
+        run: |
+          TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r '.value')
+          PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+')
+          while [ $(( ${#PAYLOAD} % 4 )) -ne 0 ]; do PAYLOAD="${PAYLOAD}="; done
+          echo "OIDC subject: $(echo "$PAYLOAD" | base64 -d | jq -r '.sub')"
+
+      - name: Log in to AWS using the IAM role
+        uses: aws-actions/configure-aws-credentials@v6.2.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload website to S3
+        env:
+          BUCKET: ${{ vars.S3_BUCKET }}
+        run: aws s3 sync website/ "s3://$BUCKET" --delete
