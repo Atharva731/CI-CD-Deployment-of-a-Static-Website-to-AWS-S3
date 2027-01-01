@@ -105,18 +105,6 @@ Open a pull request on GitHub. CI runs. Merge it, and CD updates the live site.
 | `403 Forbidden` on the website | Block Public Access (bucket and account level) and the bucket policy |
 | CI fails on "Validate HTML" | Read the log; it gives the file and line |
 
-## Explain it in an interview
-
-- **CI** checks every change before it can reach the live site.
-- **CD** uploads only from `main`, and only after CI passes.
-- **OIDC** gives the pipeline short-lived credentials instead of stored access keys.
-- **Least privilege:** the role can only list, upload and delete files in one bucket.
-
-## Possible improvements
-
-- CloudFront in front of S3 for HTTPS (the S3 website address is HTTP only).
-- Create the AWS resources with Terraform.
-
 ## Clean up
 
 When you are done, empty and delete the bucket and delete the IAM role, to avoid charges.
