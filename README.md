@@ -8,7 +8,7 @@ A cafe website ("Chai Corner", fictional) that is checked and deployed automatic
 flowchart LR
   U[Developer] -->|push / pull request| G[GitHub repo]
   G -->|CI| A[GitHub Actions]
-  A -->|assume role via OIDC| I[IAM Role]
+  A -->|IAM Credentials,aws S3 Sync| I[IAM Role]
   I -->|upload files| S[S3 bucket]
   S -->|CD| W[Live website]
 ```
